@@ -7,6 +7,16 @@ versions follow [SemVer](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-08 - Cargo.toml editor match timeouts
+
+### Security
+
+- **`CargoTomlEditor`'s patterns have a match timeout.** The four regular expressions it runs against a whole `Cargo.toml` (the `[package]` header, any section header, `version = …` and `version.workspace = true`) now share a 1-second match timeout, so a pathological file fails with a `RegexMatchTimeoutException` instead of backtracking without bound (Sonar S6444).
+
+### Changed
+
+- Built against Tamp 1.21.1 (was 1.21.0) and Microsoft.SourceLink.GitHub 11.0.101.
+
 ## [0.3.0] - 2026-11-20 - .NET 11 in, .NET 8 and .NET 9 out
 
 ### Changed
