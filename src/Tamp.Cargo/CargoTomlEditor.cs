@@ -27,27 +27,30 @@ internal static class CargoTomlEditor
     // [package] header at top of line. Allows leading whitespace (rare but legal)
     // and optional trailing comment. Anchored multiline so we hit the literal
     // [package] section and not e.g. [package.metadata.*] subsections.
+    // Every pattern runs against a whole Cargo.toml: a match timeout bounds a pathological file (Sonar S6444).
+    private static readonly TimeSpan MatchTimeout = TimeSpan.FromSeconds(1);
+
     private static readonly Regex PackageSectionHeader = new(
         @"^[ \t]*\[package\][ \t]*(?:#[^\r\n]*)?(?=\r\n|\n|\r|$)",
-        RegexOptions.Multiline | RegexOptions.Compiled);
+        RegexOptions.Multiline | RegexOptions.Compiled, MatchTimeout);
 
     // Any section header (`[whatever]` at start of line). Used to find the END
     // of the [package] section.
     private static readonly Regex AnySectionHeader = new(
         @"^[ \t]*\[",
-        RegexOptions.Multiline | RegexOptions.Compiled);
+        RegexOptions.Multiline | RegexOptions.Compiled, MatchTimeout);
 
     // version = "1.0.0" or version = '1.0.0' with optional whitespace.
     // Captures: 1=prefix-up-to-quote, 2=quote-char, 3=value, 4=closing-quote (= group 2 backref).
     private static readonly Regex VersionLine = new(
         @"^([ \t]*version[ \t]*=[ \t]*)(['""])([^'""\r\n]*)\2",
-        RegexOptions.Multiline | RegexOptions.Compiled);
+        RegexOptions.Multiline | RegexOptions.Compiled, MatchTimeout);
 
     // Workspace inheritance: `version.workspace = true`. Adopters with this
     // pattern can't be edited here — the version lives on the workspace root.
     private static readonly Regex VersionWorkspaceInherit = new(
         @"^[ \t]*version[ \t]*\.[ \t]*workspace[ \t]*=[ \t]*true",
-        RegexOptions.Multiline | RegexOptions.Compiled);
+        RegexOptions.Multiline | RegexOptions.Compiled, MatchTimeout);
 
     private static readonly byte[] Utf8Bom = { 0xEF, 0xBB, 0xBF };
 
