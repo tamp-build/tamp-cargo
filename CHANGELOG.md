@@ -7,6 +7,24 @@ versions follow [SemVer](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-28 - Common flags reach cargo when arguments are passed through
+
+### Fixed
+
+- **Common flags are emitted before `--`, not after it** ([#20](https://github.com/tamp-build/tamp-cargo/issues/20)). `SetManifestPath`, `SetTarget`, `SetVerbosity`, `SetQuiet`, `SetForceColor`, `SetFrozen`, `SetLocked` and `SetOffline` were appended after the `--` block of `Test`, `Clippy`, `Fmt`, `Run_` and `Bench`, so cargo never saw them and the program it started did. `Cargo.Clippy(t, s => s.SetDenyWarnings().SetLocked())` ran `cargo clippy -- -D warnings --locked`; it now runs `cargo clippy --locked -- -D warnings`.
+
+  You were affected if you combined one of those setters with `AddTestArg(s)`, `SetDenyWarnings`, `AddLint`, `SetCheck`, `AddProgramArg(s)` or `AddBenchArg`. Some combinations failed (`Unrecognized option: 'locked'`). Others passed without doing what was asked: `Run_` built for the host with an unguarded lockfile and handed `--target` or `--locked` to your program, `Bench` did the same with a benchmark that ignores unknown arguments, and `Clippy` gave `SetTarget`'s triple to the linter while cargo itself still worked for the host.
+
+- **`Fmt` with `SetForceColor()` works without `SetCheck()`.** `cargo fmt` has no `--color` option, so `cargo fmt --color always` failed. The flag is for rustfmt and is now always sent there: `cargo fmt -- --color always`.
+
+### After upgrading
+
+- A `SetLocked()` or `SetFrozen()` that had no effect is now enforced. If `Cargo.lock` is out of date, cargo stops with an error instead of updating it: run `cargo update --workspace` or a build without `--locked`, and commit the lockfile.
+- A `SetTarget(...)` that had no effect now applies, so that triple must be installed (`rustup target add <triple>`) and the output moves to `target/<triple>/`.
+- If your program relied on receiving one of these flags from `Run_`, pass it with `AddProgramArgs(...)`.
+- `Test` with `SetForceColor()` now colors cargo's output, not the test harness's. For the harness as well, add `AddTestArgs("--color", "always")`.
+- `Fmt` with `SetCheck()` and `SetTarget`, `SetLocked`, `SetFrozen`, `SetOffline` or `SetVerbosity(2)` still fails, as before, because neither `cargo fmt` nor rustfmt has those options. The message now comes from `cargo fmt`. Remove the call.
+
 ## [0.3.1] - 2026-12-08 - Cargo.toml editor match timeouts
 
 ### Security
