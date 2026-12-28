@@ -79,12 +79,9 @@ public sealed class CargoTestSettings : CargoBuildLikeSettingsBase
         if (Doc) yield return "--doc";
         foreach (var t in Tests) { yield return "--test"; yield return t; }
         if (!string.IsNullOrEmpty(TestNameFilter)) yield return TestNameFilter!;
-        if (TestArgs.Count > 0)
-        {
-            yield return "--";
-            foreach (var a in TestArgs) yield return a;
-        }
     }
+
+    private protected override IEnumerable<string> BuildPassthroughArguments() => TestArgs;
 }
 
 /// <summary>Settings for <c>cargo check</c> — fast type-check without codegen. The recommended CI gate before <c>cargo build</c>.</summary>
@@ -123,16 +120,22 @@ public sealed class CargoClippySettings : CargoBuildLikeSettingsBase
         foreach (var a in EmitBuildLikeArguments()) yield return a;
         if (Fix) yield return "--fix";
         if (AllowDirty) yield return "--allow-dirty";
-        if (DenyWarnings || ExtraLints.Count > 0)
-        {
-            yield return "--";
-            if (DenyWarnings) { yield return "-D"; yield return "warnings"; }
-            foreach (var l in ExtraLints) yield return l;
-        }
+    }
+
+    private protected override IEnumerable<string> BuildPassthroughArguments()
+    {
+        if (DenyWarnings) { yield return "-D"; yield return "warnings"; }
+        foreach (var l in ExtraLints) yield return l;
     }
 }
 
 /// <summary>Settings for <c>cargo fmt</c> — code formatting via rustfmt.</summary>
+/// <remarks>
+/// <c>cargo fmt</c> has no <c>--color</c> option but rustfmt does, so <c>SetForceColor()</c> is
+/// forwarded to rustfmt after <c>--</c>. Neither program has <c>--target</c>, <c>--locked</c>,
+/// <c>--frozen</c> or <c>--offline</c>: setting one of those makes <c>cargo fmt</c> exit with
+/// "unexpected argument".
+/// </remarks>
 public sealed class CargoFmtSettings : CargoSettingsBase
 {
     /// <summary>Check formatting without writing changes (<c>--check</c>). The standard CI gate.</summary>
@@ -153,7 +156,14 @@ public sealed class CargoFmtSettings : CargoSettingsBase
         yield return "fmt";
         if (All) yield return "--all";
         foreach (var p in Packages) { yield return "-p"; yield return p; }
-        if (Check) { yield return "--"; yield return "--check"; }
+    }
+
+    private protected override bool VerbAcceptsColor => false;
+
+    private protected override IEnumerable<string> BuildPassthroughArguments()
+    {
+        if (Check) yield return "--check";
+        if (ForceColor) { yield return "--color"; yield return "always"; }
     }
 }
 
@@ -182,12 +192,9 @@ public sealed class CargoRunSettings : CargoBuildLikeSettingsBase
         foreach (var a in EmitBuildLikeArguments()) yield return a;
         if (!string.IsNullOrEmpty(Bin)) { yield return "--bin"; yield return Bin!; }
         if (!string.IsNullOrEmpty(Example)) { yield return "--example"; yield return Example!; }
-        if (ProgramArgs.Count > 0)
-        {
-            yield return "--";
-            foreach (var a in ProgramArgs) yield return a;
-        }
     }
+
+    private protected override IEnumerable<string> BuildPassthroughArguments() => ProgramArgs;
 }
 
 /// <summary>Settings for <c>cargo bench</c>.</summary>
@@ -207,12 +214,9 @@ public sealed class CargoBenchSettings : CargoBuildLikeSettingsBase
         yield return "bench";
         foreach (var a in EmitBuildLikeArguments()) yield return a;
         if (!string.IsNullOrEmpty(NameFilter)) yield return NameFilter!;
-        if (BenchArgs.Count > 0)
-        {
-            yield return "--";
-            foreach (var a in BenchArgs) yield return a;
-        }
     }
+
+    private protected override IEnumerable<string> BuildPassthroughArguments() => BenchArgs;
 }
 
 /// <summary>Settings for <c>cargo doc</c>.</summary>

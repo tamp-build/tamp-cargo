@@ -65,6 +65,7 @@ class Build : TampBuild
         .Executes(() => Cargo.Clippy(CargoBin, s => s
             .SetWorkspace()
             .SetAllTargets()
+            .SetLocked()
             .SetDenyWarnings()));
 
     Target FmtCheck => _ => _
@@ -94,6 +95,15 @@ class Build : TampBuild
 | `Cargo.Doc(...)` | `cargo doc` | `SetNoDeps()` / `SetDocumentPrivateItems()`. |
 | `Cargo.Update(...)` | `cargo update` | `-p <name>` for specific packages; `--dry-run` for preview. |
 | `Cargo.Raw(...)` | `cargo <anything>` | Escape hatch — `metadata`, `install`, `publish`, etc. |
+
+Where a verb forwards arguments to another program (test args, bench args, program args, `-D warnings`, `--check`), they are always emitted last, behind `--`. Every flag meant for cargo, such as `--locked`, `--target` or `--manifest-path`, is emitted before it:
+
+```csharp
+Cargo.Clippy(CargoBin, s => s.SetWorkspace().SetAllTargets().SetLocked().SetDenyWarnings());
+// cargo clippy --workspace --all-targets --locked -- -D warnings
+```
+
+`cargo fmt` takes fewer flags than the other verbs. `SetManifestPath`, `SetVerbosity(1)` and `SetQuiet` go to `cargo fmt`, and `SetForceColor` goes to rustfmt behind `--`. `SetTarget`, `SetLocked`, `SetFrozen`, `SetOffline` and `SetVerbosity(2)` have no equivalent there, and `cargo fmt` rejects them.
 
 ### Cargo.toml editing — `SetPackageVersion` / `GetPackageVersion` (0.2.0+)
 

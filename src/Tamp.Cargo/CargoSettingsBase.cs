@@ -51,8 +51,17 @@ public abstract class CargoSettingsBase
     public bool Offline { get; set; }
 
     /// <summary>Subclasses produce the per-verb argument list. The <c>cargo</c> verb (and any
-    /// pre-verb global flags) come from this method; common flags are appended by the base.</summary>
+    /// pre-verb global flags) come from this method; common flags are appended by the base.
+    /// A <c>--</c> separator must not be emitted here: the common flags would land behind it.</summary>
     protected abstract IEnumerable<string> BuildVerbArguments();
+
+    /// <summary>Arguments for the program cargo starts (test or bench binary, rustc, rustfmt, the
+    /// user's binary), without the <c>--</c>. The base emits them last, behind <c>--</c>. Default empty.</summary>
+    private protected virtual IEnumerable<string> BuildPassthroughArguments() => [];
+
+    /// <summary>Whether the verb itself has a <c>--color</c> option. When false, the verb's settings
+    /// class decides what to do with <see cref="ForceColor"/>.</summary>
+    private protected virtual bool VerbAcceptsColor => true;
 
     /// <summary>Subclasses extend the secret list (e.g. <c>cargo publish</c>'s registry token). Default empty.</summary>
     protected virtual IEnumerable<Secret> CollectSecrets() => Array.Empty<Secret>();
@@ -69,10 +78,19 @@ public abstract class CargoSettingsBase
         if (Verbosity >= 2) args.Add("-vv");
         else if (Verbosity == 1) args.Add("-v");
         if (Quiet) args.Add("--quiet");
-        if (ForceColor) { args.Add("--color"); args.Add("always"); }
+        if (ForceColor && VerbAcceptsColor) { args.Add("--color"); args.Add("always"); }
         if (Frozen) args.Add("--frozen");
         if (Locked) args.Add("--locked");
         if (Offline) args.Add("--offline");
+
+        // Everything after `--` belongs to the program cargo starts, so it has to come last:
+        // a common flag behind it never reaches cargo.
+        var passthrough = BuildPassthroughArguments().ToList();
+        if (passthrough.Count > 0)
+        {
+            args.Add("--");
+            args.AddRange(passthrough);
+        }
 
         return new CommandPlan
         {
